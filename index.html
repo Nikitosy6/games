@@ -76,6 +76,12 @@ function flipCard(front){const b=button("",()=>b.classList.toggle("open"),"flip"
 const deal=e=>{e.classList.remove("deal");void e.offsetWidth;e.classList.add("deal")};
 function menu(){screen("Во что играем?","Всё считается прямо на телефоне.");
 [["🕵️","Шпион","Найдите того, кто не знает локацию","#e5533d",()=>setup("spy")],["☢️","Бункер","Решите, кто достоин спастись","#e6a100",()=>setup("bunker")],["🔥","Правда или действие","Для тех, кто не боится","#d6458f",truth],["🐊","Крокодил","Покажите слово жестами","#2f9e6b",croc],["🤔","Кто я?","Угадай, что у тебя на лбу","#7a5ae0",()=>setup("who")],["🙊","Я никогда не","Кто делал — штраф: глоток напитка","#2f86d6",()=>simple("🙊 Я никогда не","Кто это делал, делает глоток любого напитка.",NEVER)],["👉","Кто скорее всего","Покажите пальцем на счёт три","#d9772b",()=>simple("👉 Кто скорее всего","На счёт три покажите. Кого выбрало большинство, тому штрафной глоток.",LIKELY)]].forEach(([icon,name,hint,color,fn])=>{const b=button("",fn,"game");b.style.setProperty("--c",color);el("b",icon,"",b);const s=el("span","","",b);el("span",name,"",s);el("small",hint,"",s)})}
+let premium=false;
+const initData=new URLSearchParams((globalThis.location?.hash||"").slice(1)).get("tgWebAppData");
+if(initData)fetch("https://meetbot.mykyta-semashko.workers.dev/premium",{method:"POST",body:initData}).then(r=>r.json()).then(d=>{premium=d.premium}).catch(()=>{});
+const paid=(fn,note)=>()=>premium?fn():note.textContent="⭐ Это премиум. Оформи его в боте кнопкой «Премиум» и открой игры оттуда заново.";
+const SPICY=L("Кто из присутствующих тебя удивил сильнее всего?|Что ты никогда не признаешь при родителях?|Твоё самое неловкое свидание?|Кому из компании ты бы не доверил(а) свой телефон?|Какой поступок ты бы стёр(ла) из памяти всех?|Что ты думал(а) о соседе при первой встрече?|Какую обиду ты до сих пор помнишь?|В чём ты завидуешь кому-то из присутствующих?|Что самое стыдное в твоей истории поиска?|Какой секрет ты чуть не выболтал(а)?");
+const HARD=L("фотосинтез|инфляция|совесть|гравитация|дежавю|прокрастинация|эволюция|ностальгия|интуиция|бюрократия|эхо|алгоритм|перемирие|вдохновение|невесомость");
 const load=()=>{try{return JSON.parse(localStorage.getItem("room"))||{}}catch(e){return{}}};
 let tick;
 function setup(game){screen({spy:"🕵️ Шпион",bunker:"☢️ Бункер",who:"🤔 Кто я?"}[game],"Код и число игроков у всех одинаковые, номер у каждого свой. Для новой партии все нажимают «Следующая партия».");
@@ -128,10 +134,11 @@ const draw=(o,t)=>{o.textContent=t;o.hidden=false;deal(o)};
 let decks;const build=()=>decks=[deck([...TRUTH,...own(0)]),deck([...DARE,...own(1)])];
 function truth(){build();screen("🔥 Правда или действие");let out;button("Правда",()=>draw(out,decks[0]()));button("Действие",()=>draw(out,decks[1]()));out=bigCard();
 const l=el("label","Своя карта"),text=el("input","","",l),note=el("p");
-["Добавить в правду","Добавить в действия"].forEach((name,k)=>button(name,()=>{const v=text.value.trim();if(!v)return;try{localStorage.setItem("mine",JSON.stringify([...mine(),[k,v]]));note.textContent="Карта добавлена";text.value="";build()}catch(e){note.textContent="Не удалось сохранить"}},"ghost"));
+["Добавить в правду","Добавить в действия"].forEach((name,k)=>button(name,paid(()=>{const v=text.value.trim();if(!v)return;try{localStorage.setItem("mine",JSON.stringify([...mine(),[k,v]]));note.textContent="Карта добавлена";text.value="";build()}catch(e){note.textContent="Не удалось сохранить"}},note),"ghost"));
+const spicy=deck(SPICY);button("⭐ Острый вопрос",paid(()=>draw(out,spicy()),note));
 button("Удалить мои карты",()=>{try{localStorage.removeItem("mine")}catch(e){}build();note.textContent="Свои карты удалены"},"ghost");back()}
 function simple(title,hint,list){const next=deck(list);screen(title,hint);let out;button("Следующая карта",()=>draw(out,next()));out=bigCard();back()}
 const nextWord=deck(WORDS);
-function croc(){screen("🐊 Крокодил","Открой слово так, чтобы видел только ты.");let card;button("Новое слово",()=>card.show(nextWord()));card=flipCard("Нажми, чтобы увидеть слово");back()}
+function croc(){screen("🐊 Крокодил","Открой слово так, чтобы видел только ты.");let card;button("Новое слово",()=>card.show(nextWord()));const hard=deck(HARD);let note;button("⭐ Сложное слово",()=>paid(()=>card.show(hard()),note)(),"ghost");note=el("p");card=flipCard("Нажми, чтобы увидеть слово");back()}
 menu();
 </script></html>
