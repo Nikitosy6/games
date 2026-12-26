@@ -1,0 +1,164 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Куда сходить</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<style>
+[hidden]{display:none!important}
+:root{--bg:#2d5a88;--paper:#fffefb;--ink:#172338;--soft:#dbe8f6;--gold:#ffc94a}
+@media(prefers-color-scheme:dark){:root{--bg:#13233b}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg) radial-gradient(circle at 50% 0,#ffffff24,transparent 60%);color:var(--paper);font:16px/1.5 Onest,system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+h1{font:700 25px/1.25 Unbounded,system-ui,sans-serif;margin:0}
+p{margin:0;color:var(--soft)}
+button,select,input,.map{font:600 16px Onest,system-ui,sans-serif;border:0;border-radius:14px;padding:13px}
+select,input{width:100%;background:var(--paper);color:var(--ink)}
+button,.map{cursor:pointer;background:var(--gold);color:var(--ink);text-align:center;text-decoration:none;display:block}
+button:disabled{opacity:.6}
+.ghost{background:transparent;color:var(--paper);box-shadow:inset 0 0 0 2px #ffffff55}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:9px 13px;background:#ffffff1f;color:var(--paper)}
+.chips button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wheelbox{position:relative;width:min(300px,82vw);aspect-ratio:1;margin:6px auto}
+.wheelbox:before{content:"";position:absolute;top:-4px;left:50%;translate:-50% 0;border:13px solid transparent;border-top:24px solid var(--paper);z-index:1;filter:drop-shadow(0 2px 2px #0008)}
+#wheel{width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 7px #ffffff33;transition:transform 3.6s cubic-bezier(.12,.75,.1,1)}
+.card{background:var(--paper);color:var(--ink);border-radius:18px;padding:16px;display:grid;gap:8px}
+.card b{font-size:18px}.card small{opacity:.75;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stats div{background:#ffffff1f;border-radius:14px;padding:10px 6px;text-align:center;font-size:13px;color:var(--soft)}
+.stats b{display:block;font:700 19px Unbounded,system-ui,sans-serif;color:var(--gold)}
+#win{animation:pop .4s ease-out;border:3px solid var(--gold)}
+@keyframes pop{from{opacity:0;transform:scale(.85)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+<h1>🎲 Куда сходить сегодня?</h1>
+<div class="chips" id="cats"></div>
+<div class="two">
+<select id="radius" aria-label="Расстояние"><option value="1000">до 1 км</option><option value="3000" selected>до 3 км</option><option value="5000">до 5 км</option><option value="10000">до 10 км</option><option value="15000">весь город</option></select>
+<select id="city" aria-label="Откуда искать"><option value="me">📍 Рядом со мной</option><option value="49.9935,36.2304">Харків</option><option value="50.4501,30.5234">Київ</option><option value="46.4825,30.7233">Одеса</option><option value="49.8397,24.0297">Львів</option></select>
+</div>
+<button id="find">Найти места</button>
+<p id="status">Выбери, что хочется, и нажми «Найти».</p>
+<section id="result" hidden style="display:flex;flex-direction:column;gap:12px">
+<div id="stats" class="stats"></div>
+<div class="wheelbox"><svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>
+<button id="spin">Крутить рулетку</button>
+<div id="winbox" aria-live="polite"></div>
+<input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
+<div id="list" style="display:flex;flex-direction:column;gap:10px"></div>
+<button id="more" class="ghost">Показать ещё</button>
+</section>
+<p><small>Данные © участники OpenStreetMap. Перед походом проверь на карте, что место работает. Координаты отправляются только в поиск по карте.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tg=globalThis.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();if(tg.isVersionAtLeast?.("7.7"))tg.disableVerticalSwipes()}
+const CATS=[
+["☕ Кофе",["amenity","cafe"]],
+["🍕 Еда",["amenity","restaurant|fast_food"]],
+["🍻 Бары",["amenity","bar|pub"]],
+["🌳 Прогулка",["leisure","park|garden"],["tourism","viewpoint|attraction"]],
+["🎬 Кино и театр",["amenity","cinema|theatre"]],
+["🎳 Развлечения",["leisure","bowling_alley|escape_game|amusement_arcade|trampoline_park|ice_rink|water_park"],["tourism","zoo|aquarium|theme_park"]],
+["🖼 Музеи",["tourism","museum|gallery"]],
+["📚 Тихое место",["amenity","library"],["shop","books"]]];
+const KINDS={cafe:"кафе",restaurant:"ресторан",fast_food:"фастфуд",bar:"бар",pub:"паб",park:"парк",garden:"сад",viewpoint:"смотровая",attraction:"достопримечательность",cinema:"кинотеатр",theatre:"театр",bowling_alley:"боулинг",escape_game:"квест",amusement_arcade:"игровой зал",trampoline_park:"батуты",ice_rink:"каток",water_park:"аквапарк",zoo:"зоопарк",aquarium:"океанариум",theme_park:"парк аттракционов",museum:"музей",gallery:"галерея",library:"библиотека",books:"книжный"};
+const FOOD={coffee_shop:"кофейня",pizza:"пицца",sushi:"суши",burger:"бургеры",georgian:"грузинская",ukrainian:"украинская",italian:"итальянская",japanese:"японская",kebab:"шаурма",regional:"местная",asian:"азиатская",chicken:"курица",ice_cream:"мороженое"};
+const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+let cat=0,found=[],shown=10,seen=new Set(),angle=0,pos=null,busy=false;
+
+CATS.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",i===cat);b.onclick=()=>{cat=i;[...$("cats").children].forEach((x,k)=>x.setAttribute("aria-pressed",k===i));find()};$("cats").append(b)});
+
+// местоположение: сначала средства Telegram, потом браузера
+function locate(){return new Promise((ok,fail)=>{
+const browser=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),fail,{timeout:10000,maximumAge:300000}):fail();
+const m=tg?.LocationManager;
+if(!m||!tg.isVersionAtLeast?.("8.0"))return browser();
+const timer=setTimeout(browser,8000);
+m.init(()=>{if(!m.isLocationAvailable){clearTimeout(timer);return browser()}m.getLocation(d=>{clearTimeout(timer);d?ok([d.latitude,d.longitude]):browser()})})})}
+
+const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])/2*r),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+
+function parse(elements,me){const names=new Set(),out=[];
+for(const e of elements){const t=e.tags||{},at=e.center||e;const name=t["name:uk"]||t.name;
+if(!name||at.lat==null||t.disused||t.abandoned)continue;
+const street=t["addr:street"]?t["addr:street"]+(t["addr:housenumber"]?", "+t["addr:housenumber"]:""):"";
+const key=name+"|"+street;if(names.has(key))continue;names.add(key);
+const kind=KINDS[t.amenity]||KINDS[t.leisure]||KINDS[t.tourism]||KINDS[t.shop]||"";
+const food=(t.cuisine||"").split(";").map(c=>FOOD[c]).filter(Boolean).slice(0,2).join(", ");
+const info=[food||kind,street,t.opening_hours&&"часы: "+t.opening_hours,t.outdoor_seating==="yes"&&"есть летняя площадка"].filter(Boolean).join(" · ");
+out.push({name,info,lat:at.lat,lon:at.lon,d:me?km(me,[at.lat,at.lon]):null,id:e.type+e.id})}
+return out}
+
+async function load(query){const key="p:"+query;
+try{const c=JSON.parse(localStorage.getItem(key));if(c&&Date.now()-c.t<864e5)return c.v}catch(e){}
+for(const url of SERVERS){const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),25000);
+try{const r=await fetch(url,{method:"POST",body:new URLSearchParams({data:query}),signal:stop.signal});if(!r.ok)continue;
+const data=await r.json();
+// при перегрузке сервер отдаёт пустой список и пометку вместо ошибки
+if(data.remark&&!data.elements?.length)continue;
+try{localStorage.setItem(key,JSON.stringify({t:Date.now(),v:data.elements}))}catch(e){}return data.elements}
+catch(e){}finally{clearTimeout(timer)}}
+throw new Error("map")}
+
+async function find(){if(busy)return;busy=true;$("find").disabled=true;$("result").hidden=true;
+try{let at,me=null;
+if($("city").value==="me"){$("status").textContent="Определяю, где ты…";
+try{pos=pos||await locate()}catch(e){$("status").textContent="Не получилось узнать, где ты. Разреши доступ к местоположению или выбери город в списке.";return}
+at=pos;me=pos}else at=$("city").value.split(",").map(Number);
+$("status").textContent="Ищу места…";
+const around="(around:"+$("radius").value+","+at[0].toFixed(3)+","+at[1].toFixed(3)+")";
+const query="[out:json][timeout:20];("+CATS[cat].slice(1).map(([k,v])=>`nwr${around}["${k}"~"^(${v})$"]["name"];`).join("")+");out center 600;";
+found=parse(await load(query),me);
+if(me)found.sort((a,b)=>a.d-b.d);else found.sort(()=>Math.random()-.5);
+seen=new Set();shown=10;$("search").value="";$("winbox").textContent="";
+$("status").textContent=found.length?"Нашлось мест: "+found.length:"Здесь ничего не нашлось. Увеличь расстояние или выбери другую категорию.";
+if(found.length){$("result").hidden=false;stats();draw(pool());list()}}
+catch(e){$("status").textContent="Карта сейчас не отвечает. Подожди минуту и нажми ещё раз."}
+finally{busy=false;$("find").disabled=false}}
+
+function stats(){const box=$("stats");box.textContent="";
+const near=found.filter(p=>p.d!=null&&p.d<=1).length,first=found[0];
+const items=[[found.length,"мест найдено"],first?.d!=null&&[near,"в пределах 1 км"],first?.d!=null&&[first.d<1?Math.round(first.d*100)*10+" м":first.d.toFixed(1)+" км","до ближайшего"],[found.filter(p=>p.info.includes("часы:")).length,"с часами работы"]].filter(Boolean);
+for(const[n,label]of items){const d=document.createElement("div"),b=document.createElement("b");b.textContent=n;d.append(b,label);box.append(d)}}
+
+// до восьми случайных мест, которые ещё не выпадали
+function pool(){let left=found.filter(p=>!seen.has(p.id));if(!left.length){seen.clear();left=[...found]}
+for(let i=left.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[left[i],left[j]]=[left[j],left[i]]}
+return left.slice(0,8)}
+
+function draw(items){const w=$("wheel"),n=items.length,colors=["#e5533d","#e6a100","#2f9e6b","#2f86d6","#7a5ae0","#d6458f","#d9772b","#178f9c"];
+w.style.transition="none";w.style.transform="rotate(0deg)";angle=0;w.textContent="";
+const el=(tag,attrs,text)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text)e.textContent=text;w.append(e)};
+items.forEach((p,i)=>{const a=i*2*Math.PI/n-Math.PI/2,b=(i+1)*2*Math.PI/n-Math.PI/2,xy=r=>(Math.cos(r)*100).toFixed(2)+" "+(Math.sin(r)*100).toFixed(2);
+if(n===1)el("circle",{r:100,fill:colors[0]});else el("path",{d:`M0 0L${xy(a)}A100 100 0 ${b-a>Math.PI?1:0} 1 ${xy(b)}Z`,fill:colors[i%8]});
+el("text",{transform:`rotate(${(i+.5)*360/n-90})`,x:92,y:3,"text-anchor":"end",fill:"#fff","font-size":8.5,"font-weight":600},p.name.length>14?p.name.slice(0,13)+"…":p.name)});
+el("circle",{r:13,fill:"#fffefb"});w.getBoundingClientRect();w.style.transition=""}
+
+function card(p){const c=document.createElement("div");c.className="card";
+const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;c.append(e);return e};
+add("b",p.name);
+add("small",[p.d!=null&&(p.d<1?Math.round(p.d*100)*10+" м":p.d.toFixed(1)+" км"),p.info].filter(Boolean).join(" · "));
+const a=add("a","🗺 На карте");a.className="map";a.target="_blank";a.rel="noopener";
+a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+" "+p.lat+","+p.lon);
+a.onclick=e=>{if(tg?.initData&&tg.openLink){e.preventDefault();tg.openLink(a.href)}};
+return c}
+
+function spin(){if(busy)return;busy=true;$("spin").disabled=true;$("winbox").textContent="";
+const items=pool(),n=items.length;draw(items);
+const i=Math.floor(Math.random()*n),turn=360*5+360-(i+.5)*360/n;angle=turn;
+$("wheel").style.transform="rotate("+angle+"deg)";
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+setTimeout(()=>{const p=items[i];seen.add(p.id);const c=card(p);c.id="win";$("winbox").append(c);
+tg?.HapticFeedback?.notificationOccurred?.("success");c.scrollIntoView({block:"nearest",behavior:"smooth"});
+$("spin").textContent="Крутить ещё";$("spin").disabled=false;busy=false},calm?50:3700)}
+
+function list(){const q=$("search").value.trim().toLowerCase(),items=found.filter(p=>p.name.toLowerCase().includes(q));
+$("list").textContent="";items.slice(0,shown).forEach(p=>$("list").append(card(p)));$("more").hidden=items.length<=shown}
+
+$("find").onclick=find;$("spin").onclick=spin;$("search").oninput=()=>{shown=10;list()};
+$("more").onclick=()=>{shown+=10;list()};
+$("city").onchange=()=>{pos=null;if($("city").value!=="me")$("radius").value="5000"};
+</script></html>
