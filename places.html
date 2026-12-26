@@ -29,8 +29,14 @@ button:disabled{opacity:.6}
 .stats b{display:block;font:700 19px Unbounded,system-ui,sans-serif;color:var(--gold)}
 #win{animation:pop .4s ease-out;border:3px solid var(--gold)}
 @keyframes pop{from{opacity:0;transform:scale(.85)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.byname{background:#e8eef7}
+main{position:relative;z-index:1}
+#sky{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#sky span{position:absolute;bottom:-40px;opacity:.35;animation:fly linear infinite}
+@keyframes fly{50%{translate:30px -55vh;rotate:20deg}to{translate:0 -115vh;rotate:-20deg}}
+@media(prefers-reduced-motion:reduce){#sky{display:none}*{animation:none!important;transition:none!important}}
 </style>
+<div id="sky" aria-hidden="true"></div>
 <main>
 <h1>🎲 Куда сходить сегодня?</h1>
 <div class="chips" id="cats"></div>
@@ -43,6 +49,7 @@ button:disabled{opacity:.6}
 <section id="result" hidden style="display:flex;flex-direction:column;gap:12px">
 <div id="stats" class="stats"></div>
 <div class="wheelbox"><svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>
+<select id="count" aria-label="Мест на барабане"><option value="2">На барабане: 2</option><option value="3">На барабане: 3</option><option value="4">На барабане: 4</option><option value="5">На барабане: 5</option><option value="6">На барабане: 6</option><option value="8" selected>На барабане: 8</option><option value="10">На барабане: 10</option><option value="12">На барабане: 12</option><option value="16">На барабане: 16</option></select>
 <button id="spin">Крутить рулетку</button>
 <div id="winbox" aria-live="polite"></div>
 <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
@@ -69,7 +76,14 @@ const FOOD={coffee_shop:"кофейня",pizza:"пицца",sushi:"суши",bur
 const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
 let cat=0,found=[],shown=10,seen=new Set(),angle=0,pos=null,busy=false;
 
-CATS.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",i===cat);b.onclick=()=>{cat=i;[...$("cats").children].forEach((x,k)=>x.setAttribute("aria-pressed",k===i));find()};$("cats").append(b)});
+// летающие значки: по категории и по городу
+const CATICONS=["☕ 🥐 🍰","🍕 🍔 🍜 🥟","🍻 🍸 🍹","🌳 🪑 🍁 🦆","🎬 🍿 🎭","🎳 🎯 🛼 🎡","🖼 🏺 🎨","📚 🔖 🕯"];
+const CITYICONS={"Харків":"⛲ 🚀 🎓","Київ":"🌰 🌉 ⛪","Одеса":"⚓ 🌊 🐚 ⛵","Львів":"🦁 🍫 🏰 🚋"};
+function sky(){const city=$("city").selectedOptions[0].text,icons=(CATICONS[cat]+" "+(CITYICONS[city]||"📍 ✨")).split(" ");
+$("sky").textContent="";for(let i=0;i<16;i++){const e=document.createElement("span");e.textContent=icons[i%icons.length];
+e.style.cssText=`left:${(i*37)%95}%;font-size:${18+(i*7)%18}px;animation-duration:${14+(i*5)%13}s;animation-delay:-${(i*3.7)%23}s`;$("sky").append(e)}}
+
+CATS.forEach(([name],i)=>{const b=document.createElement("button");b.textContent=name;b.setAttribute("aria-pressed",i===cat);b.onclick=()=>{cat=i;sky();[...$("cats").children].forEach((x,k)=>x.setAttribute("aria-pressed",k===i));find()};$("cats").append(b)});
 
 // местоположение: сначала средства Telegram, потом браузера
 function locate(){return new Promise((ok,fail)=>{
@@ -124,17 +138,17 @@ const near=found.filter(p=>p.d!=null&&p.d<=1).length,first=found[0];
 const items=[[found.length,"мест найдено"],first?.d!=null&&[near,"в пределах 1 км"],first?.d!=null&&[first.d<1?Math.round(first.d*100)*10+" м":first.d.toFixed(1)+" км","до ближайшего"],[found.filter(p=>p.info.includes("часы:")).length,"с часами работы"]].filter(Boolean);
 for(const[n,label]of items){const d=document.createElement("div"),b=document.createElement("b");b.textContent=n;d.append(b,label);box.append(d)}}
 
-// до восьми случайных мест, которые ещё не выпадали
+// случайные места (сколько выбрано), которые ещё не выпадали
 function pool(){let left=found.filter(p=>!seen.has(p.id));if(!left.length){seen.clear();left=[...found]}
 for(let i=left.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[left[i],left[j]]=[left[j],left[i]]}
-return left.slice(0,8)}
+return left.slice(0,+$("count").value)}
 
 function draw(items){const w=$("wheel"),n=items.length,colors=["#e5533d","#e6a100","#2f9e6b","#2f86d6","#7a5ae0","#d6458f","#d9772b","#178f9c"];
 w.style.transition="none";w.style.transform="rotate(0deg)";angle=0;w.textContent="";
 const el=(tag,attrs,text)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text)e.textContent=text;w.append(e)};
 items.forEach((p,i)=>{const a=i*2*Math.PI/n-Math.PI/2,b=(i+1)*2*Math.PI/n-Math.PI/2,xy=r=>(Math.cos(r)*100).toFixed(2)+" "+(Math.sin(r)*100).toFixed(2);
-if(n===1)el("circle",{r:100,fill:colors[0]});else el("path",{d:`M0 0L${xy(a)}A100 100 0 ${b-a>Math.PI?1:0} 1 ${xy(b)}Z`,fill:colors[i%8]});
-el("text",{transform:`rotate(${(i+.5)*360/n-90})`,x:92,y:3,"text-anchor":"end",fill:"#fff","font-size":8.5,"font-weight":600},p.name.length>14?p.name.slice(0,13)+"…":p.name)});
+if(n===1)el("circle",{r:100,fill:colors[0]});else el("path",{d:`M0 0L${xy(a)}A100 100 0 ${b-a>Math.PI?1:0} 1 ${xy(b)}Z`,fill:colors[i===n-1&&n%8===1?4:i%8]});
+el("text",{transform:`rotate(${(i+.5)*360/n-90})`,x:92,y:3,"text-anchor":"end",fill:"#fff","font-size":n>12?7:8.5,"font-weight":600},p.name.length>14?p.name.slice(0,13)+"…":p.name)});
 el("circle",{r:13,fill:"#fffefb"});w.getBoundingClientRect();w.style.transition=""}
 
 function card(p){const c=document.createElement("div");c.className="card";
@@ -142,8 +156,10 @@ const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;c.
 add("b",p.name);
 add("small",[p.d!=null&&(p.d<1?Math.round(p.d*100)*10+" м":p.d.toFixed(1)+" км"),p.info].filter(Boolean).join(" · "));
 const a=add("a","🗺 На карте");a.className="map";a.target="_blank";a.rel="noopener";
-a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+" "+p.lat+","+p.lon);
-a.onclick=e=>{if(tg?.initData&&tg.openLink){e.preventDefault();tg.openLink(a.href)}};
+a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.lat+","+p.lon);
+const open=l=>l.onclick=e=>{if(tg?.initData&&tg.openLink){e.preventDefault();tg.openLink(l.href)}};open(a);
+const s=add("a","Найти по названию");s.className="map byname";s.target="_blank";s.rel="noopener";
+s.href="https://www.google.com/maps/search/"+encodeURIComponent(p.name)+"/@"+p.lat+","+p.lon+",18z";open(s);
 return c}
 
 function spin(){if(busy)return;busy=true;$("spin").disabled=true;$("winbox").textContent="";
@@ -158,7 +174,9 @@ $("spin").textContent="Крутить ещё";$("spin").disabled=false;busy=fals
 function list(){const q=$("search").value.trim().toLowerCase(),items=found.filter(p=>p.name.toLowerCase().includes(q));
 $("list").textContent="";items.slice(0,shown).forEach(p=>$("list").append(card(p)));$("more").hidden=items.length<=shown}
 
+$("count").onchange=()=>{if(busy||!found.length)return;$("winbox").textContent="";draw(pool())};
 $("find").onclick=find;$("spin").onclick=spin;$("search").oninput=()=>{shown=10;list()};
 $("more").onclick=()=>{shown+=10;list()};
-$("city").onchange=()=>{pos=null;if($("city").value!=="me")$("radius").value="5000"};
+sky();
+$("city").onchange=()=>{sky();pos=null;if($("city").value!=="me")$("radius").value="5000"};
 </script></html>
