@@ -1,0 +1,137 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Игры для встреч</title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--table:#2d5a88;--paper:#fffefb;--ink:#172338;--soft:#dbe8f6;--gold:#ffc94a}
+@media(prefers-color-scheme:dark){:root{--table:#13233b;--paper:#eef3fa;--soft:#aec3dd}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--table) radial-gradient(circle at 50% 0,#ffffff24,transparent 60%);color:var(--paper);font:17px/1.5 Onest,system-ui,sans-serif}
+#app{max-width:440px;margin:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 18px calc(32px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;animation:in .3s ease-out}
+h1{font:700 27px/1.25 Unbounded,system-ui,sans-serif;margin:0 0 8px}
+p{margin:0;color:var(--soft)}
+select{font:600 17px Onest,system-ui,sans-serif;border-radius:14px;border:0;padding:14px;width:100%}
+details{background:#ffffff1a;border-radius:14px;padding:12px}summary{cursor:pointer;font-weight:600}
+button,input{font:600 17px Onest,system-ui,sans-serif;border-radius:14px;border:0;padding:15px;width:100%}
+button{cursor:pointer;background:var(--gold);color:var(--ink);box-shadow:0 4px 0 #00000040;transition:transform .12s,box-shadow .12s}
+button:active{transform:translateY(4px);box-shadow:0 0 0 #0000}
+:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+.ghost{background:transparent;color:var(--paper);box-shadow:inset 0 0 0 2px #ffffff55}
+label{display:grid;gap:4px;color:var(--soft);font-size:15px}
+input{background:var(--paper);color:var(--ink)}
+.game{display:flex;align-items:center;gap:16px;text-align:left;background:var(--paper);padding:18px;border-left:10px solid var(--c)}
+.game b{font-size:34px}.game span{display:block}.game small{display:block;font-weight:400;opacity:.75}
+.flip{perspective:900px;background:none;box-shadow:none;padding:0;color:var(--ink)}
+.flip:active{transform:none}
+.inner{display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,1.3,.5,1)}
+.open .inner{transform:rotateY(180deg)}
+.face{grid-area:1/1;min-height:300px;display:grid;place-content:center;padding:24px;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;white-space:pre-line;text-align:center}
+.front{background:var(--gold) repeating-linear-gradient(45deg,#0000 0 12px,#ffffff45 12px 14px);font-size:20px}
+.back{background:var(--paper);transform:rotateY(180deg)}
+.deal{animation:deal .35s ease-out}
+@keyframes in{from{opacity:0;transform:translateX(16px)}}
+@keyframes deal{from{opacity:0;transform:translateY(-30px) rotate(-5deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main id="app"></main>
+<script>
+const app=document.getElementById("app");
+const L=s=>s.split("|");
+const SPY=L("Больница:хирург,медсестра,пациент,интерн,санитар,анестезиолог|Школа:директор,учитель физики,отличник,двоечник,охранник,повар столовой|Ресторан:шеф-повар,официант,критик,бармен,гость на свидании,посудомойщик|Самолёт:пилот,стюардесса,пассажир с ребёнком,аэрофоб,бортинженер,бизнесмен|Поезд:проводник,машинист,попутчик с курицей,студент,контролёр,турист|Цирк:клоун,акробат,дрессировщик,фокусник,зритель,директор|Музей:экскурсовод,смотритель,реставратор,школьник,вор,охранник|Театр:режиссёр,актёр,суфлёр,гримёр,гардеробщик,зритель|Банк:кассир,инкассатор,управляющий,клиент,охранник,грабитель|Космическая станция:командир,бортинженер,биолог,космотурист,врач,связист|Подводная лодка:капитан,акустик,кок,торпедист,штурман,механик|Пиратский корабль:капитан,юнга,кок,пленник,канонир,штурман|Свадьба:жених,невеста,тамада,свидетель,фотограф,тёща|Киностудия:режиссёр,каскадёр,оператор,звезда,массовка,костюмер|Горнолыжный курорт:инструктор,спасатель,новичок,бармен,прокатчик,чемпион|Зоопарк:ветеринар,кормилец львов,посетитель,экскурсовод,уборщик,фотограф|Супермаркет:кассир,охранник,мерчендайзер,покупатель,промоутер,грузчик|Стадион:судья,тренер,вратарь,болельщик,комментатор,врач команды");
+const CATS=L("Ядерная зима|Радиоактивное заражение|Всемирный потоп|Восстание роботов|Смертельный вирус|Падение астероида|Извержение супервулкана|Вторжение пришельцев|Глобальная засуха|Химическая авария");
+const B=[
+["💼 Профессия",L("Врач|Повар|Инженер|Учитель|Фермер|Программист|Электрик|Психолог|Строитель|Актёр|Биолог|Пожарный|Юрист|Швея|Механик|Блогер|Ветеринар|Химик|Священник|Таксист")],
+["🪪 Анкета",["Мужчина","Женщина"].flatMap(p=>[18,21,24,27,31,35,38,42,47,53,58,64,72].flatMap(a=>["гетеро","гетеро","гетеро","гомо","би","асексуал"].map(o=>p+", "+a+" лет, "+o)))],
+["🧍 Телосложение",L("Худощавое|Спортивное|Среднее|Полное|Очень высокий рост|Невысокий рост|Крепкое")],
+["📌 Особенность",L("Нет особенностей|Ждёт ребёнка или скоро станет родителем|Бесплодие|Левша|Носит очки|Не умеет плавать|Фотографическая память|Глухота на одно ухо|Донор редкой крови")],
+["🩺 Здоровье",L("Идеальное|Астма|Плохое зрение|Аллергия на пыль|Бессонница|Сильный иммунитет|Больная спина|Диабет|Мигрени|Сломанная рука")],
+["🎯 Хобби",L("Охота|Садоводство|Шахматы|Рыбалка|Вязание|Паркур|Радиосвязь|Танцы|Альпинизм|Пчеловодство|Гончарное дело|Фехтование|Грибы|Стендап")],
+["🎒 Багаж",L("Аптечка|Семена|Гитара|Набор инструментов|Кот|Палатка|Солнечная батарея|Ящик консервов|Книга по медицине|Колода карт|Фильтр для воды|Охотничье ружьё|Рация|Мешок соли")],
+["🧠 Характер",L("Лидер|Паникёр|Миротворец|Упрямец|Оптимист|Скептик|Манипулятор|Добряк|Молчун|Перфекционист")],
+["😱 Фобия",L("Темнота|Пауки|Замкнутые пространства|Кровь|Вода|Микробы|Толпа|Громкие звуки|Собаки|Нет фобий")],
+["📎 Факт",L("Знает три языка|Умеет принимать роды|Служил(а) в армии|Храпит|Чинит что угодно|Не умеет готовить|Вырос(ла) в деревне|Знает, где склад еды|Ходит во сне|Выигрывал(а) олимпиаду по химии")],
+["🃏 Карта действия",L("Поменяйся багажом с любым игроком|Открой чужую карту здоровья|Отмени одно голосование|Ты неприкосновенен один круг|Поменяйся профессией с соседом|Заставь игрока открыть фобию|Твой голос считается за два|Перераздай себе хобби")],
+["📜 Карта условия",L("Побеждаешь, если в бункере есть врач|Побеждаешь, если выгнали самого старшего|Нельзя голосовать против соседа справа|Ты должен открыть здоровье последним|Побеждаешь, только если прошёл(ла) в бункер с соседом слева|Каждый круг хвали чужую профессию")]];
+const MUT=L("Третий глаз: видишь в темноте|Жабры|Шесть пальцев на руках|Чешуя защищает от ожогов|Светишься ночью|Не нужен сон, но нужна двойная еда|Мутаций нет");
+const POWER=L("Телепатия, но только с животными|Невидимость на 10 секунд в день|Кипятит воду взглядом|Растит овощи за сутки|Не болеет|Чует ложь|Телепортирует носки");
+const TRUTH=L("Какой твой самый неловкий момент?|Чему ты хочешь научиться в этом году?|Какую привычку ты скрываешь?|Кто здесь первым выживет в зомби-апокалипсис?|Какая у тебя самая странная мечта?|О чём ты недавно передумал(а)?|Что тебя смешит, хотя не должно?|Какой комплимент ты помнишь до сих пор?|Твой самый глупый страх?|Что ты гуглил(а) и никому не покажешь?|Какую ложь ты говоришь чаще всего?|С кем из компании ты бы поменялся жизнью на день?|Что ты купил(а) зря?|Какое прозвище у тебя было в детстве?|Что тебя бесит в людях?|Твой худший подарок?|Когда ты в последний раз плакал(а) от смеха?|Что бы ты сделал(а) с миллионом за день?|Какой навык ты преувеличиваешь?|Что ты никогда не стал(а) бы есть?|Кому ты давно должен(на) позвонить?|Какая песня стыдно нравится?|Что ты делаешь, когда никто не видит?|Твоё самое нелепое оправдание?|Какое решение было самым смелым?|Какой самый странный сон ты помнишь?|Что ты откладываешь уже месяц?|За что тебе было стыдно перед другом?|Какой фильм ты делаешь вид, что смотрел(а)?|Кому из компании доверишь секрет первым?|Что ты делал(а) в детстве, а родители не знают?|Какое мнение ты боишься озвучить?|Твоя самая бесполезная трата времени?|Что в тебе чаще всего понимают неправильно?|Какой был самый неудачный день?|Что ты умеешь лучше, чем кажется?|Какую черту в себе ты бы убрал(а)?|Что тебя успокаивает?|Кем ты хотел(а) стать в детстве?|Какое сообщение ты долго не решался отправить?|Что ты недавно сделал(а) впервые?|Какая у тебя странная примета?|О каком поступке ты жалеешь?|Что ты ценишь в друзьях больше всего?|Какой совет дал(а) бы себе год назад?|Что ты ешь странным способом?|Самая нелепая причина, по которой ты опоздал(а)?|Что тебя легко выводит из себя за столом?|Какой талант ты хотел(а) бы получить?|Что в этой компании тебе нравится?");
+const DARE=L("Изобрази животное, пока не угадают|Говори голосом диктора до следующего хода|Сделай комплимент каждому|Покажи последнее фото еды|Придумай рекламу предмета рядом|Станцуй 15 секунд без музыки|Скажи скороговорку три раза быстро|Нарисуй соседа за 20 секунд|Спой припев голосом робота|10 приседаний с серьёзным лицом|Говори шёпотом один круг|Расскажи сказку из трёх предложений|Изобрази участника компании|Постой на одной ноге, пока ходит сосед|Придумай рифму на имя каждого|Сыграй ведущего прогноза погоды|Покажи свой самый злой взгляд|Отправь другу один случайный эмодзи|Пройдись как модель|Назови 7 фруктов за 7 секунд|Не смейся, пока другие смешат 30 секунд|Изобрази загрузку компьютера|Произнеси тост за чайник|Изобрази робота, у которого села батарейка|Продай соседу его же вещь|Расскажи стих с театральными паузами|Изобрази кота, которого будят|Говори с акцентом пирата один круг|Придумай гимн этой компании из двух строк|Покажи танец своих родителей|Изобрази три эмоции подряд|Объясни интернет, будто ты из 1800 года|Назови всех участников задом наперёд|Изобрази замедленную погоню|Придумай новое слово и его значение|Поговори с ложкой как с лучшим другом|Изобрази рекламу зубной пасты|Молчи до следующего хода|Повторяй жесты соседа один круг|Нарисуй автопортрет с закрытыми глазами|Изобрази спортивный комментарий чаепития|Сделай селфи с самым смешным лицом|Спой «С днём рождения» как оперный певец|Пройди по комнате как пингвин|Удержи предмет на голове 20 секунд|Расскажи прогноз на год соседу|Изобрази, что застрял(а) в невидимом лифте|Назови 5 стран на букву «И» за 15 секунд|Говори только вопросами один круг|Покажи трюк, который умеешь");
+const NEVER=L("Я никогда не засыпал(а) на паре|Я никогда не путал(а) соль и сахар|Я никогда не отправлял(а) сообщение не тому|Я никогда не пел(а) в душе|Я никогда не терял(а) ключи|Я никогда не притворялся, что знаю песню|Я никогда не ел(а) еду с пола|Я никогда не списывал(а)|Я никогда не проезжал(а) свою остановку|Я никогда не говорил(а) «уже выхожу», лёжа дома|Я никогда не разбивал(а) телефон|Я никогда не красил(а) волосы");
+const LIKELY=L("Кто скорее всего опоздает на свою свадьбу?|Кто станет миллионером?|Кто заблудится в трёх соснах?|Кто уедет жить в другую страну?|Кто станет звездой интернета?|Кто забудет про день рождения друга?|Кто выживет на необитаемом острове?|Кто заведёт пять котов?|Кто проспит экзамен?|Кто станет президентом?");
+const HEROES=L("Шерлок Холмс|Клеопатра|Дед Мороз|Русалочка|Наполеон|Дракула|Эйнштейн|Робин Гуд|Баба-яга|Пират|Космонавт|Тарзан|Мона Лиза|Юлий Цезарь|Золушка|Франкенштейн|Илон Маск|Тарас Шевченко|Пингвин|Микроволновка");
+const WORDS=L("жираф|холодильник|космонавт|зонтик|пылесос|пингвин|свадьба|дирижёр|кактус|вулкан|рыбалка|парикмахер|самокат|привидение|будильник|осьминог|фокусник|снеговик|лифт|комар");
+function rng(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h+=0x6D2B79F5;let t=Math.imul(h^h>>>15,1|h);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const pick=(a,r)=>a[Math.floor(r()*a.length)];
+const shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const el=(tag,text,cls,parent=app)=>{const e=document.createElement(tag);e.textContent=text||"";if(cls)e.className=cls;parent.append(e);return e};
+const button=(text,fn,cls,parent)=>{const b=el("button",text,cls,parent);b.type="button";b.onclick=fn;return b};
+const RULES={"Шпион":"Все, кроме шпиона, знают локацию. По очереди задавайте друг другу вопросы. Потом голосуйте. Шпион побеждает, если его не нашли или он угадал локацию.",
+"Бункер":"Мест меньше, чем игроков. Каждый сам выбирает, что открыть: в первом круге одну характеристику, во втором две, в третьем одну и так далее. Доказывайте свою пользу, затем голосуйте, кто не попадёт в бункер. Играйте, пока не останется нужное число людей.",
+"Кто я?":"Вы видите всех, кроме себя. По очереди задавайте вопросы с ответом «да» или «нет», пока не угадаете себя.",
+"Правда или действие":"По очереди выбирайте правду или действие и выполняйте карту. Неприятную карту можно пропустить.",
+"Крокодил":"Ведущий показывает слово жестами, без звуков и букв. Кто угадал, ведёт следующим.",
+"Я никогда не":"Прочитайте фразу вслух. Кто это делал, выполняет штраф.",
+"Кто скорее всего":"Прочитайте вопрос и на счёт три покажите на игрока. Кого выбрало большинство, тот получает штраф."};
+function screen(title,hint){clearInterval(tick);app.textContent="";app.style.animation="none";void app.offsetWidth;app.style.animation="";el("h1",title);const rule=Object.entries(RULES).find(([k])=>title.includes(k));if(rule){const d=el("details","");el("summary","📖 Правила","",d);el("p",rule[1],"",d)}if(hint)el("p",hint);scrollTo(0,0)}
+const back=()=>button("Все игры",menu,"ghost");
+function flipCard(front){const b=button("",()=>b.classList.toggle("open"),"flip"),i=el("span","","inner",b);el("span",front,"face front",i);const t=el("span","","face back",i);b.hidden=true;return{show(text){t.textContent=text;b.classList.remove("open");b.hidden=false;deal(b)}}}
+const deal=e=>{e.classList.remove("deal");void e.offsetWidth;e.classList.add("deal")};
+function menu(){screen("Во что играем?","Всё считается прямо на телефоне.");
+[["🕵️","Шпион","Найдите того, кто не знает локацию","#e5533d",()=>setup("spy")],["☢️","Бункер","Решите, кто достоин спастись","#e6a100",()=>setup("bunker")],["🔥","Правда или действие","Для тех, кто не боится","#d6458f",truth],["🐊","Крокодил","Покажите слово жестами","#2f9e6b",croc],["🤔","Кто я?","Угадай, что у тебя на лбу","#7a5ae0",()=>setup("who")],["🙊","Я никогда не","Кто делал — штраф: глоток напитка","#2f86d6",()=>simple("🙊 Я никогда не","Кто это делал, делает глоток любого напитка.",NEVER)],["👉","Кто скорее всего","Покажите пальцем на счёт три","#d9772b",()=>simple("👉 Кто скорее всего","На счёт три покажите. Кого выбрало большинство, тому штрафной глоток.",LIKELY)]].forEach(([icon,name,hint,color,fn])=>{const b=button("",fn,"game");b.style.setProperty("--c",color);el("b",icon,"",b);const s=el("span","","",b);el("span",name,"",s);el("small",hint,"",s)})}
+const load=()=>{try{return JSON.parse(localStorage.getItem("room"))||{}}catch(e){return{}}};
+let tick;
+function setup(game){screen({spy:"🕵️ Шпион",bunker:"☢️ Бункер",who:"🤔 Кто я?"}[game],"Код и число игроков у всех одинаковые, номер у каждого свой. Для новой партии все нажимают «Следующая партия».");
+const saved=load(),field=(name,key,type)=>{const l=el("label",name),i=el("input","","",l);i.type=type;i.value=saved[key]||"";return i};
+const code=field("Код комнаты","code","text");button("Придумать код",()=>code.value=Math.random().toString(36).slice(2,7).toUpperCase(),"ghost");
+const n=field("Сколько игроков (3–16)","n","number"),me=field("Твой номер","me","number");
+let power;if(game==="bunker"){const l=el("label","Режим (одинаковый у всех)");power=el("select","","",l);el("option","Обычный","",power);el("option","Со сверхспособностями","",power)}
+let party=+saved.party||1,card,error,num;const deal_=()=>{const N=+n.value,i=+me.value;error.textContent="";if(!code.value.trim()||N<3||N>16||i<1||i>N){error.textContent="Введи код, от 3 до 16 игроков и свой номер от 1 до их числа.";return}
+try{localStorage.setItem("room",JSON.stringify({code:code.value,n:N,me:i,party}))}catch(e){}
+const room=code.value.replace(/\s/g,"").toUpperCase().replace(/[АВЕКМНОРСТХ]/g,c=>"ABEKMHOPCTX"["АВЕКМНОРСТХ".indexOf(c)]);
+const seed=[game,room,N,party,power?power.selectedIndex:0].join(":");check.textContent="Проверка: «"+pick(WORDS,rng(seed+"check"))+"». Это слово должно совпадать у всех.";const r=rng(seed);let text;
+if(game==="spy"){const[place,roles]=pick(SPY,r).split(":"),spy=Math.floor(r()*N)+1,list=shuffle(roles.split(","),r);text=i===spy?"🕵️ Ты шпион!\nУгадай локацию.":"📍 "+place+"\nТвоя роль: "+list[(i-1)%list.length]}
+else if(game==="who"){const h=shuffle(HEROES,r);text="У тебя на лбу — секрет.\nОстальные:\n";for(let p=1;p<=N;p++)if(p!==i)text+="\nИгрок "+p+": "+h[p-1];const mine=h[i-1];card.show(text);reveal.onclick=()=>card.show("Ты: "+mine);reveal.hidden=false;return}
+else{const cat=pick(CATS,r);text="🌋 "+cat+"\nМест в бункере: "+Math.floor(N/2)+"\n";r.cards=[];const add=(k,list)=>{const l=shuffle(list,r);r.cards.push([k,[...Array(N)].map((_,p)=>l[p%l.length])]);text+="\n"+k+": "+l[(i-1)%l.length]};B.forEach(([k,v])=>add(k,v));if(/Радио|Ядер|Химич/.test(cat))add("🧬 Мутация",MUT);if(power.selectedIndex)add("⚡ Сила",POWER)}
+card.show(text);if(game==="bunker")board(N,i,party,r.cards)};
+button("Раздать карту",()=>deal_());num=el("p","Партия "+party);button("Следующая партия",()=>{num.textContent="Партия "+ ++party;deal_()},"ghost");
+button("Начать с партии 1",()=>{party=1;num.textContent="Партия 1";card&&deal_()},"ghost");
+error=el("p");const check=el("p");card=flipCard("Нажми, чтобы открыть.\nНажми ещё раз, чтобы спрятать.");
+const reveal=button("Я угадал(а) — показать, кто я",null,"ghost");reveal.hidden=true;
+if(game==="spy")timer();const open_=el("div","");open_.style.cssText="display:flex;flex-direction:column;gap:8px";
+function board(N,me,party,cards){const traits=cards.filter(([k])=>!k.includes("Карта"));
+const quota=r=>Math.min(traits.length,Math.floor(r/2)*3+r%2); // всего к концу круга: 1,3,4,6…
+const key="bunker:"+[code.value.replace(/\s/g,"").toUpperCase(),N,party,power.selectedIndex].join(":");
+let st={round:1,marks:[],out:[]};try{st={...st,...JSON.parse(localStorage.getItem(key))}}catch(e){}
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(st))}catch(e){}},shown={};let hint="";
+const count=p=>st.marks.filter(m=>m.startsWith(p+"-")).length;
+function paint(){open_.textContent="";const need=quota(st.round),step=need-quota(st.round-1);
+el("h1","Круг "+st.round,"",open_);el("p","Каждый сам выбирает и называет: "+step+(step===1?" характеристику.":" характеристики.")+" Отмечай их здесь.","",open_);
+for(let p=1;p<=N;p++){if(p===me)continue;const d=el("details","","",open_),gone=st.out.includes(p);d.open=!!shown[p];d.ontoggle=()=>shown[p]=d.open;
+el("summary","Игрок "+p+(gone?" — выбыл":" — открыто "+count(p)+" из "+need),"",d);
+traits.forEach(([name,values],c)=>{const id=p+"-"+c,on=st.marks.includes(id);const b=button(on?"✓ "+name+": "+values[p-1]:name,()=>{hint="";
+if(on)st.marks=st.marks.filter(x=>x!==id);else if(count(p)<need)st.marks.push(id);else hint="Игрок "+p+" уже открыл всё за этот круг.";save();paint()},on?"":"ghost",d);b.style.marginTop="8px"});
+button(gone?"Вернуть в игру":"Выбыл по голосованию",()=>{st.out=gone?st.out.filter(x=>x!==p):[...st.out,p];hint="";save();paint()},"ghost",d).style.marginTop="16px"}
+const warn=el("p",hint,"",open_);warn.style.color="var(--gold)";
+if(need<traits.length)button("Следующий круг",()=>{const miss=[];for(let p=1;p<=N;p++)if(p!==me&&!st.out.includes(p)&&count(p)<need)miss.push("игрок "+p+" — ещё "+(need-count(p)));
+if(miss.length)hint="Пока нельзя. Нужно открыть: "+miss.join(", ")+".";else{st.round++;hint="";save()}paint()},"",open_);
+if(st.round>1)button("Предыдущий круг",()=>{st.round--;hint="";save();paint()},"ghost",open_)}
+paint()}
+back()}
+function timer(){el("p","⏱ Таймер обсуждения");const pickN=(label,list)=>{const l=el("label",label),x=el("select","","",l);list.forEach(v=>el("option",v,"",x));return x};
+const rounds=pickN("Кругов",[3,2,4,5]),mins=pickN("Минут на круг",[2,1,3,5]),out=el("h1","");let left=0,round=1;
+const draw=()=>out.textContent="Круг "+round+": "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+const start=button("Старт",()=>{if(start.textContent==="Пауза"){clearInterval(tick);start.textContent="Старт";return}
+if(!left){left=mins.value*60;round=1}let end=Date.now()+left*1000;start.textContent="Пауза";draw();clearInterval(tick);tick=setInterval(()=>{left=Math.ceil((end-Date.now())/1000);if(left<=0){navigator.vibrate?.(500);if(round<+rounds.value){round++;left=mins.value*60;end=Date.now()+left*1000}else{clearInterval(tick);out.textContent="Время! Голосуйте за шпиона.";start.textContent="Старт";left=0;return}}draw()},1000)})}
+function deck(list){let left=[];return()=>{if(!left.length)left=shuffle(list,Math.random);return left.pop()}}
+const mine=()=>{try{return JSON.parse(localStorage.getItem("mine"))||[]}catch(e){return[]}};
+const own=k=>mine().filter(x=>x[0]===k).map(x=>x[1]);
+const bigCard=()=>{const o=el("div","","face back");o.style.cssText="transform:none;color:var(--ink);font-size:20px;min-height:180px";o.hidden=true;return o};
+const draw=(o,t)=>{o.textContent=t;o.hidden=false;deal(o)};
+let decks;const build=()=>decks=[deck([...TRUTH,...own(0)]),deck([...DARE,...own(1)])];
+function truth(){build();screen("🔥 Правда или действие");let out;button("Правда",()=>draw(out,decks[0]()));button("Действие",()=>draw(out,decks[1]()));out=bigCard();
+const l=el("label","Своя карта"),text=el("input","","",l),note=el("p");
+["Добавить в правду","Добавить в действия"].forEach((name,k)=>button(name,()=>{const v=text.value.trim();if(!v)return;try{localStorage.setItem("mine",JSON.stringify([...mine(),[k,v]]));note.textContent="Карта добавлена";text.value="";build()}catch(e){note.textContent="Не удалось сохранить"}},"ghost"));
+button("Удалить мои карты",()=>{try{localStorage.removeItem("mine")}catch(e){}build();note.textContent="Свои карты удалены"},"ghost");back()}
+function simple(title,hint,list){const next=deck(list);screen(title,hint);let out;button("Следующая карта",()=>draw(out,next()));out=bigCard();back()}
+const nextWord=deck(WORDS);
+function croc(){screen("🐊 Крокодил","Открой слово так, чтобы видел только ты.");let card;button("Новое слово",()=>card.show(nextWord()));card=flipCard("Нажми, чтобы увидеть слово");back()}
+menu();
+</script></html>
