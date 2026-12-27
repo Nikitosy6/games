@@ -74,7 +74,7 @@ const CATS=[
 const KINDS={cafe:"кафе",restaurant:"ресторан",fast_food:"фастфуд",bar:"бар",pub:"паб",park:"парк",garden:"сад",viewpoint:"смотровая",attraction:"достопримечательность",cinema:"кинотеатр",theatre:"театр",bowling_alley:"боулинг",escape_game:"квест",amusement_arcade:"игровой зал",trampoline_park:"батуты",ice_rink:"каток",water_park:"аквапарк",zoo:"зоопарк",aquarium:"океанариум",theme_park:"парк аттракционов",museum:"музей",gallery:"галерея",library:"библиотека",books:"книжный"};
 const FOOD={coffee_shop:"кофейня",pizza:"пицца",sushi:"суши",burger:"бургеры",georgian:"грузинская",ukrainian:"украинская",italian:"итальянская",japanese:"японская",kebab:"шаурма",regional:"местная",asian:"азиатская",chicken:"курица",ice_cream:"мороженое"};
 const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
-let cat=0,found=[],shown=10,seen=new Set(),angle=0,pos=null,busy=false;
+let cat=0,found=[],shown=10,seen=new Set(),angle=0,pos=null,busy=false,foundCat=0,foundCity="";
 
 // летающие значки: по категории и по городу
 const CATICONS=["☕ 🥐 🍰","🍕 🍔 🍜 🥟","🍻 🍸 🍹","🌳 🪑 🍁 🦆","🎬 🍿 🎭","🎳 🎯 🛼 🎡","🖼 🏺 🎨","📚 🔖 🕯"];
@@ -125,7 +125,7 @@ at=pos;me=pos}else at=$("city").value.split(",").map(Number);
 $("status").textContent="Ищу места…";
 const around="(around:"+$("radius").value+","+at[0].toFixed(3)+","+at[1].toFixed(3)+")";
 const query="[out:json][timeout:20];("+CATS[cat].slice(1).map(([k,v])=>`nwr${around}["${k}"~"^(${v})$"]["name"];`).join("")+");out center 600;";
-found=parse(await load(query),me);
+foundCat=cat;foundCity=$("city").selectedOptions[0].text;found=parse(await load(query),me);
 if(me)found.sort((a,b)=>a.d-b.d);else found.sort(()=>Math.random()-.5);
 seen=new Set();shown=10;$("search").value="";$("winbox").textContent="";
 $("status").textContent=found.length?"Нашлось мест: "+found.length:"Здесь ничего не нашлось. Увеличь расстояние или выбери другую категорию.";
@@ -160,7 +160,17 @@ a.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.l
 const open=l=>l.onclick=e=>{if(tg?.initData&&tg.openLink){e.preventDefault();tg.openLink(l.href)}};open(a);
 const s=add("a","Найти по названию");s.className="map byname";s.target="_blank";s.rel="noopener";
 s.href="https://www.google.com/maps/search/"+encodeURIComponent(p.name)+"/@"+p.lat+","+p.lon+",18z";open(s);
+if(tg?.initData){const g=add("button","👋 Позвать сюда");g.type="button";g.onclick=()=>invite(p,g)}
 return c}
+
+// бот пришлёт в чат выбор участников, дня и времени
+async function invite(p,g){g.disabled=true;
+const type=["coffee","food","bar","walk","cinema","fun","museum","study"][foundCat];
+const city={"Харків":"kh","Київ":"ky","Одеса":"od","Львів":"lv"}[foundCity]||"";
+try{const r=await fetch("https://meetbot.mykyta-semashko.workers.dev/invite",{method:"POST",body:new URLSearchParams({initData:tg.initData,name:p.name,type,city}),signal:AbortSignal.timeout(10000)});
+const d=await r.json();if(d.ok)return tg.close();g.textContent=d.error}
+catch(e){g.textContent="Бот не ответил, нажми ещё раз"}
+g.disabled=false}
 
 function spin(){if(busy)return;busy=true;$("spin").disabled=true;$("winbox").textContent="";
 const items=pool(),n=items.length;draw(items);
